@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Save, Plus, Settings, FileCode, FileType2, FileJson, Trash2, Image as ImageIcon } from 'lucide-react';
+import JSZip from 'jszip';
 import { useEditor } from '../context/EditorContext';
 import CodeEditor from '../components/editor/CodeEditor';
 import Preview from '../components/preview/Preview';
@@ -58,14 +59,28 @@ const EditorPage = () => {
         }
     };
 
+const handleDownload = async () => {
+    const zip = new JSZip();
+    files.forEach(file => {
+        zip.file(file.name, file.content);
+    });
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.replace(/\s+/g, '_') || 'code'}_export.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+};
     const handleAddFile = () => {
-        const name = prompt('Enter file name (e.g., style2.css, about.html, utils.js):');
+        const name = prompt('Enter file name (e.g., style2.css, about.html, utils.js, App.jsx):');
         if (!name) return;
         
         let language = 'text';
         if (name.endsWith('.html')) language = 'html';
         else if (name.endsWith('.css')) language = 'css';
         else if (name.endsWith('.js')) language = 'js';
+        else if (name.endsWith('.jsx')) language = 'jsx';
 
         const newFile = {
             id: Date.now().toString(),
@@ -74,7 +89,7 @@ const EditorPage = () => {
             content: ''
         };
         
-        setFiles([...files, newFile]);
+        setFiles(prev => [...prev, newFile]);
         setActiveFileId(newFile.id);
     };
 
@@ -83,17 +98,19 @@ const EditorPage = () => {
             toast.error('You must have at least one file.');
             return;
         }
-        const newFiles = files.filter(f => f.id !== id);
-        setFiles(newFiles);
-        if (activeFileId === id) {
-            setActiveFileId(newFiles[0].id);
-        }
+        setFiles(prev => {
+            const newFiles = prev.filter(f => f.id !== id);
+            if (activeFileId === id) {
+                setActiveFileId(newFiles[0].id);
+            }
+            return newFiles;
+        });
     };
 
     const activeFile = files.find(f => f.id === activeFileId);
 
     const handleEditorChange = (value) => {
-        setFiles(files.map(f => f.id === activeFileId ? { ...f, content: value } : f));
+        setFiles(prev => prev.map(f => f.id === activeFileId ? { ...f, content: value } : f));
     };
 
     const getFileIcon = (lang) => {
@@ -101,6 +118,7 @@ const EditorPage = () => {
             case 'html': return <FileCode className="w-4 h-4 text-orange-500" />;
             case 'css': return <FileType2 className="w-4 h-4 text-blue-500" />;
             case 'js': return <FileJson className="w-4 h-4 text-yellow-500" />;
+            case 'jsx': return <FileCode className="w-4 h-4 text-cyan-400" />;
             default: return <FileCode className="w-4 h-4 text-gray-500" />;
         }
     };
@@ -139,6 +157,9 @@ const EditorPage = () => {
                     <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 disabled:opacity-50">
                         <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}
                     </button>
+<button onClick={handleDownload} className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-gray-700 text-white text-sm font-semibold hover:bg-gray-600 transition-all shadow-lg disabled:opacity-50">
+    Download ZIP
+</button>
                     <button className="p-2 hover:bg-white/5 rounded-lg text-muted-foreground transition-colors" title="Settings">
                         <Settings className="w-5 h-5" />
                     </button>
@@ -195,7 +216,7 @@ const EditorPage = () => {
                         </div>
                     </div>
                     <div className="flex-1 rounded-xl overflow-hidden shadow-2xl bg-white">
-                        <Preview srcDoc={output} />
+                        <Preview srcDoc={output} activeFileId={activeFileId} />
                     </div>
                 </div>
             </div>

@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Terminal, Maximize2, RotateCcw } from 'lucide-react';
 
-const Preview = ({ srcDoc }) => {
+const Preview = ({ srcDoc, activeFileId }) => {
     const [logs, setLogs] = useState([]);
     const [showConsole, setShowConsole] = useState(false);
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    const handleRefresh = () => {
+        setRefreshKey(prev => prev + 1);
+        setLogs([]); // clear logs on manual refresh
+    };
+
+    // Clear logs when active file changes
+    useEffect(() => {
+        setLogs([]);
+    }, [activeFileId]);
 
     useEffect(() => {
         const handleMessage = (event) => {
@@ -32,16 +43,21 @@ const Preview = ({ srcDoc }) => {
                     >
                         <Terminal className="w-4 h-4" />
                     </button>
-                    <button className="p-1 hover:bg-black/5 text-black/40 rounded transition-colors">
+                    <button 
+                        onClick={handleRefresh}
+                        title="Refresh Preview"
+                        className="p-1 hover:bg-black/5 text-black/40 rounded transition-colors"
+                    >
                         <RotateCcw className="w-4 h-4" />
                     </button>
                 </div>
             </div>
 
             <iframe
+                key={refreshKey}
                 title="preview"
                 srcDoc={srcDoc}
-                sandbox="allow-scripts"
+                sandbox="allow-scripts allow-same-origin"
                 className="flex-1 w-full border-none"
             />
 

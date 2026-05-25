@@ -17,46 +17,74 @@ export const EditorProvider = ({ children }) => {
     const [title, setTitle] = useState('Untitled Pen');
 
     const updateOutput = useCallback(() => {
-        const cssContent = files.filter(f => f.language === 'css').map(f => f.content).join('\n');
-        const jsContent = files.filter(f => f.language === 'js').map(f => f.content).join('\n');
-        const htmlContent = files.find(f => f.language === 'html')?.content || '';
+        const htmlFiles = files.filter(f => f.language === 'html');
+        const cssFiles = files.filter(f => f.language === 'css');
+        const jsFiles = files.filter(f => f.language === 'js');
+        const jsxFiles = files.filter(f => f.language === 'jsx');
+
+        const htmlContent = htmlFiles.map(f => f.content).join('\n');
+        const cssContent = cssFiles.map(f => f.content).join('\n');
+        const jsContent = jsFiles.map(f => f.content).join('\n');
+        const jsxContent = jsxFiles.map(f => f.content).join('\n');
 
         const scriptTags = libraries.filter(lib => lib.url.endsWith('.js'))
             .map(lib => `<script src="${lib.url}"></script>`).join('\n');
         const styleTags = libraries.filter(lib => lib.url.endsWith('.css'))
             .map(lib => `<link rel="stylesheet" href="${lib.url}">`).join('\n');
 
-        const combinedOutput = `
+        let combinedOutput = `
+            <!DOCTYPE html>
             <html>
                 <head>
-                    <style>${cssContent}</style>
                     ${styleTags}
+                    <style>${cssContent}</style>
+                    ${jsxFiles.length > 0 ? `
+                    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+                    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+                    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+                    ` : ''}
                 </head>
                 <body>
                     ${htmlContent}
+                    ${jsxFiles.length > 0 && !htmlContent.includes('id="root"') ? '<div id="root"></div>' : ''}
                     ${scriptTags}
                     <script>
-                        // Catch console.log
                         const originalLog = console.log;
                         console.log = (...args) => {
                             window.parent.postMessage({ type: 'log', content: args }, '*');
                             originalLog(...args);
                         };
+                        window.onerror = function(msg, url, line, col, error) {
+                            window.parent.postMessage({ type: 'error', content: msg }, '*');
+                            return false;
+                        };
+                    </script>
+                    <script>
                         try {
                             ${jsContent}
                         } catch (err) {
                             window.parent.postMessage({ type: 'error', content: err.message }, '*');
                         }
                     </script>
+                    ${jsxFiles.length > 0 ? `
+                    <script type="text/babel">
+                        try {
+                            ${jsxContent}
+                        } catch (err) {
+                            window.parent.postMessage({ type: 'error', content: err.message }, '*');
+                        }
+                    </script>
+                    ` : ''}
                 </body>
             </html>
         `;
+
         setOutput(combinedOutput);
-    }, [files, libraries]);
+    }, [files, activeFileId, libraries]);
 
     // Debounce output update
     useEffect(() => {
-        const timeout = setTimeout(updateOutput, 500);
+        const timeout = setTimeout(updateOutput, 300);
         return () => clearTimeout(timeout);
     }, [updateOutput]);
 
